@@ -25,5 +25,6 @@ class NewMethodBootReceiver : BroadcastReceiver() {
         const val PREFS = "uniroot_newmethod"
         const val PREF_NEXT = "flavor_next"
         const val PREF_AUTO_SOFT_REBOOT = "auto_soft_reboot"
+        const val PREF_DISABLE_MODULES = "disable_modules"
     }
 }

@@ -1091,6 +1091,17 @@ private fun NewMethodConfigCards(
                     title = stringResource(R.string.new_method_soft_reboot_title),
                     summary = stringResource(R.string.new_method_soft_reboot_summary),
                 )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    thickness = 0.5.dp,
+                    color = MiuixTheme.colorScheme.dividerLine,
+                )
+                SwitchPreference(
+                    checked = state.newMethodDisableModules,
+                    onCheckedChange = actions::onNewMethodDisableModulesChanged,
+                    title = stringResource(R.string.new_method_disable_modules_title),
+                    summary = stringResource(R.string.new_method_disable_modules_summary),
+                )
             }
         }
     }

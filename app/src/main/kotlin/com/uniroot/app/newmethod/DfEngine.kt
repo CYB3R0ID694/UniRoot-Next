@@ -28,6 +28,7 @@ object DfEngine {
         context: Context,
         ksuNext: Boolean,
         softReboot: Boolean,
+        disableModules: Boolean = false,
         onLog: (String) -> Unit,
         onProgress: (Int, String) -> Unit,
     ): Int {
@@ -38,6 +39,13 @@ object DfEngine {
 
         df.root.DFBridge.load(ksuNext)
         val flavor = if (ksuNext) "KernelSU Next" else "KernelSU"
+        onLog("[Engine] app=v${com.uniroot.app.BuildConfig.VERSION_NAME}, flavor=$flavor, softReboot=$softReboot")
+        if (disableModules) {
+            // Recovery aid (DFRoot): mark every installed module disabled BEFORE the exploit,
+            // so a broken module can't bootloop the next boot. Best-effort, never fatal.
+            val n = runCatching { df.root.DFBridge.disableModulesIfNeeded(context) }.getOrDefault(0)
+            onLog("[Engine] disable-modules: marked $n module(s) disabled")
+        }
         stage = "DF engine ready ($flavor)"
         milestone = 25
         onProgress(milestone, stage)

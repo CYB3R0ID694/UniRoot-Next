@@ -36,6 +36,16 @@ public final class DFBridge {
 
     private DFBridge() {}
 
+    /** Reads an Android system property via reflection (android.os.SystemProperties is hidden). */
+    private static String getSystemProperty(String key, String def) {
+        try {
+            Class<?> cls = Class.forName("android.os.SystemProperties");
+            return (String) cls.getMethod("get", String.class, String.class).invoke(null, key, def);
+        } catch (Exception e) {
+            return def;
+        }
+    }
+
     /**
      * Loads the flavor-matching native engine. Both libexp.so and libexpnext.so
      * export Java_df_root_DFBridge_nativeRunAll, so the first flavor binds directly
@@ -110,6 +120,22 @@ public final class DFBridge {
     /** One full privileged-free root run. Returns the engine rc (0 = rooted). */
     public static int run(Context context, boolean next, boolean softReboot, IReporter reporter) {
         try {
+            // Already hooked this boot — nothing to do (same guard as DFRoot's ExploitRunner).
+            if (new File("/dev/df").exists()) {
+                reporter.report("already hooked, skipping\n");
+                return 0;
+            }
+
+            // The DirtyFrag page-cache write relies on the log buffer; if the user set
+            // Developer Options -> Log buffer size to Off (persist.log.tag starts with 'S')
+            // the patch silently fails. Bail early with an actionable message (DFRoot does the same).
+            String logTag = getSystemProperty("persist.log.tag", "");
+            if (!logTag.isEmpty() && Character.toUpperCase(logTag.charAt(0)) == 'S') {
+                reporter.report("ERROR: Developer Options -> 'Log buffer size' is set to Off.\n"
+                        + "Change it to any other value and retry.\n");
+                return 2;
+            }
+
             IpSecManager ipsec = (IpSecManager) context.getSystemService(Context.IPSEC_SERVICE);
 
             IpSecManager.UdpEncapsulationSocket encapSock = ipsec.openUdpEncapsulationSocket();
@@ -275,6 +301,31 @@ public final class DFBridge {
             }
         } catch (Exception ignored) {
         }
+    }
+
+    /**
+     * Recovery aid (ported from DFRoot's bootstrap): mark every installed KernelSU
+     * module disabled BEFORE the exploit runs, so a broken module can't bootloop the
+     * next boot. Best-effort: a missing /data/adb/modules simply yields 0.
+     *
+     * @return the number of modules marked disabled.
+     */
+    public static int disableModulesIfNeeded(Context context) {
+        java.io.File modules = new java.io.File("/data/adb/modules");
+        java.io.File[] entries = modules.listFiles();
+        if (entries == null) return 0;
+        int n = 0;
+        for (java.io.File dir : entries) {
+            if (!dir.isDirectory()) continue;
+            if (dir.getName().startsWith(".")) continue;
+            java.io.File disable = new java.io.File(dir, "disable");
+            if (disable.exists()) continue;
+            try {
+                if (disable.createNewFile()) n++;
+            } catch (IOException ignored) {
+            }
+        }
+        return n;
     }
 
     private static void copyFile(File src, File dest) throws IOException {
