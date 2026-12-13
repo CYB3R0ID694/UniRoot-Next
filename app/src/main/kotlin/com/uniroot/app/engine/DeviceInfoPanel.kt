@@ -137,13 +137,7 @@ object DeviceInfoPanel {
 
     /** Models explicitly known not to work on DirtyFrag currently (Galaxy S23 series incl. JP variants). */
     val DF_UNSUPPORTED_MODELS: Set<String> = setOf(
-        "SM-S911",
-        "SM-S916",
-        "SM-S918",
-        "SC-51D",
-        "SCG19",
-        "SC-52D",
-        "SCG20",
+        // SM-S911 / SM-S916 / SM-S918 enabled — bundled android13-5.15 Samsung KDP+DEFEX module works.
     )
 
     private val SAMSUNG_NAMES: Map<String, String> = mapOf(
