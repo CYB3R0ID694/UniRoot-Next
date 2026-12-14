@@ -87,6 +87,7 @@
     <string name="field_name">Profile name</string>
     <string name="field_kaslr">KASLR offset (optional)</string>
     <string name="field_device_samsung">Samsung</string>
+    <string name="field_device_motorola">Motorola</string>
     <string name="field_device_other">Other</string>
     <string name="field_exploit_so">Exploit payload (.so)</string>
     <string name="field_ko">Kernel module (kernelsu.ko)</string>

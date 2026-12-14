@@ -87,6 +87,7 @@ import com.uniroot.app.R
 import com.uniroot.app.engine.AppReleaseInfo
 import com.uniroot.app.engine.AppUpdateUiState
 import com.uniroot.app.engine.AppUpdater
+import com.uniroot.app.engine.DeviceInfoPanel
 import com.uniroot.app.engine.DeviceProfile
 import com.uniroot.app.engine.RunLogFile
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -836,7 +837,7 @@ internal fun UniKsudUpdateSheet(
         0 to "Query latest GitHub release",
         18 to "Download official ksud (aarch64)",
         34 to "Scan ELF/DEFLATE & match KMI slots",
-        58 to "Inject 8 Samsung KDP+DEFEX modules",
+        58 to if (DeviceInfoPanel.isSamsungDevice()) "Inject 8 Samsung KDP+DEFEX modules" else "Inject 8 clean GKI modules",
         88 to "Verify integrity & register profile",
     )
 
@@ -1396,6 +1397,12 @@ internal fun ProfileEditDialog(
                         text = stringResource(R.string.field_device_samsung),
                         colors = if (deviceType == "samsung") ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
                         onClick = { deviceType = "samsung" },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = stringResource(R.string.field_device_motorola),
+                        colors = if (deviceType == "motorola") ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
+                        onClick = { deviceType = "motorola" },
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(

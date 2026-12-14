@@ -1161,7 +1161,7 @@ private fun SmartKsudUpdateStrip(
                             )
                         }
                         Text(
-                            text = "Patch upstream binary with 8 Samsung KDP+DEFEX modules",
+                            text = if (DeviceInfoPanel.isSamsungDevice()) "Patch upstream binary with 8 Samsung KDP+DEFEX modules" else "Patch upstream binary with 8 clean GKI modules",
                             fontSize = 11.5.sp,
                             color = u.onIndigoContainer.copy(alpha = 0.78f),
                             maxLines = 2,
