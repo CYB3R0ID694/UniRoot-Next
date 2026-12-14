@@ -2,6 +2,7 @@ package com.uniroot.app.newmethod
 
 import android.content.Context
 import com.uniroot.app.BuildConfig
+import com.uniroot.app.engine.DeviceInfoPanel
 import com.uniroot.app.engine.SemVer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -39,6 +40,7 @@ object DfKsudUpdater {
     private val REPOS_CLASSIC = listOf("tiann/KernelSU", "KernelSU/KernelSU")
     private const val KO_ASSET_DIR = "df/samsung-ko"
     private const val KO_ASSET_DIR_CLASSIC = "df/samsung-ko-classic"
+    private const val OFFICIAL_KO_ASSET_DIR = "df/official-ko"
     private val KMIS = listOf(
         "android12-5.10", "android13-5.10", "android13-5.15", "android14-5.15",
         "android14-6.1", "android15-6.6", "android16-6.12", "android17-6.18",
@@ -155,7 +157,11 @@ object DfKsudUpdater {
         checkedAtMs: Long,
     ): KsudUpdateCheckState {
         val ver = remoteTag.removePrefix("v").removePrefix("V")
-        val nice = if (!apkCode.isNullOrBlank()) "$ver-$apkCode" else "$ver-samsung"
+        val nice = if (DeviceInfoPanel.isSamsungDevice()) {
+            if (!apkCode.isNullOrBlank()) "$ver-$apkCode" else "$ver-samsung"
+        } else {
+            if (!apkCode.isNullOrBlank()) "$ver-$apkCode-official-gki" else "$ver-official-gki"
+        }
         return if (isRemoteNewer(remoteTag, localVer)) {
             KsudUpdateCheckState.UpdateAvailable(localVer, remoteTag, nice, repo)
         } else {
@@ -426,7 +432,11 @@ object DfKsudUpdater {
         if (tag.isEmpty()) return null
         val version = tag.removePrefix("v").removePrefix("V")
         val code = extractApkCode(jsonText)
-        val niceName = if (code != null) "$version-$code" else "$version-samsung"
+        val niceName = if (DeviceInfoPanel.isSamsungDevice()) {
+            if (code != null) "$version-$code" else "$version-samsung"
+        } else {
+            if (code != null) "$version-$code-official-gki" else "$version-official-gki"
+        }
         var ksudUrl: String? = null
         val assets = obj.optJSONArray("assets")
         if (assets != null) {
@@ -499,29 +509,61 @@ object DfKsudUpdater {
         val ksud = httpGet(meta.ksudDownloadUrl)
         say("    Downloaded ${ksud.size} bytes")
 
-        val patched = patchKsud(context, ksud, meta, classic, ::say, onProgress)
+        val samsung = DeviceInfoPanel.isSamsungDevice()
+        val version = meta.tag.removePrefix("v").removePrefix("V")
 
         return if (classic) {
-            File(context.filesDir, "ksud-classic-latest").writeBytes(patched)
-            File(context.filesDir, "ksud-classic-latest.tag").writeText(meta.tag)
-            KsudClassicProfiles.selectLatest(
-                context,
-                meta.niceName,
-                "Official ksud ${meta.tag} + Samsung KDP+DEFEX modules (patched on-device)",
-            )
-            say("[+] Classic profile '${meta.niceName}' saved and selected")
-            onProgress(100, "Patched & selected · ${meta.niceName}")
-            "Patched ${meta.tag} -> ${meta.niceName}"
+            if (samsung) {
+                val patched = patchKsud(context, ksud, meta, classic, ::say, onProgress, KO_ASSET_DIR_CLASSIC, "Samsung KDP+DEFEX")
+                File(context.filesDir, "ksud-classic-latest").writeBytes(patched)
+                File(context.filesDir, "ksud-classic-latest.tag").writeText(meta.tag)
+                KsudClassicProfiles.selectLatest(
+                    context,
+                    meta.niceName,
+                    "Official ksud ${meta.tag} + Samsung KDP+DEFEX modules (patched on-device)",
+                )
+                say("[+] Classic profile '${meta.niceName}' saved and selected")
+                onProgress(100, "Patched & selected · ${meta.niceName}")
+                "Patched ${meta.tag} -> ${meta.niceName}"
+            } else {
+                check(ksud.size >= 4 && ksud[0] == 0x7f.toByte()) { "Downloaded ksud is not a valid ELF" }
+                val niceName = "$version-official-gki"
+                File(context.filesDir, "ksud-classic-latest").writeBytes(ksud)
+                File(context.filesDir, "ksud-classic-latest.tag").writeText(meta.tag)
+                KsudClassicProfiles.selectLatest(
+                    context,
+                    niceName,
+                    "Official ksud ${meta.tag} (clean GKI modules)",
+                )
+                say("[+] Classic profile '$niceName' saved and selected")
+                onProgress(100, "Selected · $niceName")
+                "Updated ${meta.tag} -> $niceName"
+            }
         } else {
-            KsudNextProfiles.addDynamic(
-                context,
-                meta.niceName,
-                patched,
-                "Official ksud ${meta.tag} + Samsung KDP+DEFEX modules (patched on-device)",
-            )
-            say("[+] Next profile '${meta.niceName}' created and selected")
-            onProgress(100, "Patched & selected · ${meta.niceName}")
-            "Patched ${meta.tag} -> ${meta.niceName}"
+            if (samsung) {
+                val patched = patchKsud(context, ksud, meta, classic, ::say, onProgress, KO_ASSET_DIR, "Samsung KDP+DEFEX")
+                KsudNextProfiles.addDynamic(
+                    context,
+                    meta.niceName,
+                    patched,
+                    "Official ksud ${meta.tag} + Samsung KDP+DEFEX modules (patched on-device)",
+                )
+                say("[+] Next profile '${meta.niceName}' created and selected")
+                onProgress(100, "Patched & selected · ${meta.niceName}")
+                "Patched ${meta.tag} -> ${meta.niceName}"
+            } else {
+                val patched = patchKsud(context, ksud, meta, classic, ::say, onProgress, OFFICIAL_KO_ASSET_DIR, "clean GKI")
+                val niceName = "$version-official-gki"
+                KsudNextProfiles.addDynamic(
+                    context,
+                    niceName,
+                    patched,
+                    "Official ksud ${meta.tag} + clean GKI modules (patched on-device)",
+                )
+                say("[+] Next profile '$niceName' created and selected")
+                onProgress(100, "Patched & selected · $niceName")
+                "Patched ${meta.tag} -> $niceName"
+            }
         }
     }
 
@@ -536,14 +578,15 @@ object DfKsudUpdater {
         classic: Boolean,
         say: (String) -> Unit,
         progress: (Int, String) -> Unit,
+        koDir: String,
+        moduleLabel: String,
     ): ByteArray {
-        val koDir = if (classic) KO_ASSET_DIR_CLASSIC else KO_ASSET_DIR
         val koAssets = runCatching { context.assets.list(koDir)?.toList() ?: emptyList() }
             .getOrDefault(emptyList())
         val replacements = HashMap<String, ByteArray>()
         for (kmi in KMIS) {
             val name = koAssets.firstOrNull { it.startsWith("${kmi}_kernelsu") && it.endsWith(".ko") }
-                ?: throw IllegalStateException("Samsung module missing from APK: $kmi")
+                ?: throw IllegalStateException("$moduleLabel module missing from APK: $kmi")
             replacements[kmi] = context.assets.open("$koDir/$name").use { it.readBytes() }
         }
 
@@ -600,7 +643,7 @@ object DfKsudUpdater {
             }
         }
 
-        progress(60, "Compressing Samsung KDP+DEFEX modules…")
+        progress(60, "Compressing $moduleLabel modules…")
         class Plan(val kmi: String, val slot: Stream, val comp: ByteArray, val raw: ByteArray)
         val plan = ArrayList<Plan>()
         for (kmi in replacements.keys.sorted()) {
@@ -617,7 +660,7 @@ object DfKsudUpdater {
         }
         check(plan.isNotEmpty()) { "No patchable KMI slot found in this ksud binary" }
 
-        progress(75, "Injecting ${plan.size} Samsung modules…")
+        progress(75, "Injecting ${plan.size} $moduleLabel modules…")
         for (p in plan) {
             val pad = p.slot.consumed - p.comp.size
             p.comp.copyInto(data, p.slot.start)

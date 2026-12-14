@@ -1,6 +1,7 @@
 package com.uniroot.app.newmethod
 
 import android.content.Context
+import com.uniroot.app.engine.DeviceInfoPanel
 import com.uniroot.app.engine.SemVer
 import java.io.File
 
@@ -72,7 +73,10 @@ object KsudClassicProfiles {
                 ClassicProfile(
                     id = name,
                     label = name,
-                    note = "Official ksud $tag + Samsung KDP+DEFEX modules (patched on-device)",
+                    note = if (DeviceInfoPanel.isSamsungDevice())
+                        "Official ksud $tag + Samsung KDP+DEFEX modules (patched on-device)"
+                    else
+                        "Official ksud $tag + GKI modules (patched on-device)",
                     dynamic = true,
                     version = ver,
                 )

@@ -1,0 +1,1 @@
+Official KernelSU-Next v3.4.2 (33355, uapi 5) + 8 clean GKI modules (non-Samsung / Motorola, soft-reboot)

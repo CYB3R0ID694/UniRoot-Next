@@ -1,6 +1,7 @@
 package com.uniroot.app.newmethod
 
 import android.content.Context
+import com.uniroot.app.engine.DeviceInfoPanel
 import java.io.File
 
 /**
@@ -54,7 +55,7 @@ object KsudNextProfiles {
                 }
                 marker.writeText(KO_PATCH_REV)
                 val sel = selectedId(context)
-                if (sel.isNotEmpty() && !sel.endsWith("-kdp-samsung") && !sel.endsWith("-proven")) {
+                if (sel.isNotEmpty() && !sel.endsWith("-kdp-samsung") && !sel.endsWith("-official-gki") && !sel.endsWith("-proven")) {
                     setSelected(context, "")
                 }
             }
@@ -85,6 +86,11 @@ object KsudNextProfiles {
                     val y = rb.getOrElse(i) { 0 }
                     if (x != y) return@sortedWith y - x   // version décroissante
                 }
+                // Same version: prefer the device-appropriate variant first
+                val samsung = DeviceInfoPanel.isSamsungDevice()
+                val aKdp = a.variant.contains("kdp-samsung")
+                val bKdp = b.variant.contains("kdp-samsung")
+                if (aKdp != bKdp) return@sortedWith if (samsung == aKdp) -1 else 1
                 a.variant.compareTo(b.variant)
             }
     }
