@@ -46,7 +46,7 @@ class RootEngine(private val context: Context) {
          * the S25 6.6 family only.
          */
         fun profileNeedsShizuku(name: String?): Boolean =
-            name != null && (name.startsWith("S26") || name.startsWith("Z Fold 8") || name.startsWith("F976"))
+            name != null && (name.startsWith("S26") || name.startsWith("Z Fold 8") || name.startsWith("F976") || name.startsWith("Motorola Signature"))
     }
 
     // ---------------------------------------------------------------------
@@ -289,6 +289,17 @@ class RootEngine(private val context: Context) {
                 spec.name, "", so.absolutePath, ko.absolutePath, ksud.absolutePath,
                 spec.deviceType, cn?.absolutePath, cr?.absolutePath, spec.flavor))
             changed = true
+        }
+        // Motorola Signature profiles — no profiles/* assets required; the exploit
+        // ships as a JNI lib (libk61258.so) and runs entirely via Shizuku.
+        for (motoSpec in listOf(
+            DeviceProfile("Motorola Signature 6.12.58 Next", "", "libk61258.so", "", "", "motorola", null, null, "kernelsu_next", true),
+            DeviceProfile("Motorola Signature 6.12.58", "", "libk61258.so", "", "", "motorola", null, null, "kernelsu", true),
+        )) {
+            if (profiles.none { it.name == motoSpec.name }) {
+                profiles.add(motoSpec)
+                changed = true
+            }
         }
         if (changed) saveProfiles()
     }
@@ -627,6 +638,7 @@ class RootEngine(private val context: Context) {
             isS25Family && kernel.contains("6.6.127") && incremental.contains("ZZI4", true) -> "S25 6.6.127 ZZI4"
             isS25Family && kernel.contains("6.6.127") && incremental.contains("ZZHL", true) -> "S25 6.6.127 ZZHL"
             isS25Family && kernel.startsWith("6.6.") -> "S93XX (Samsung S25)"
+            DeviceInfoPanel.isMotorolaDevice() && (kernel in DeviceInfoPanel.MOTOROLA_61258_RELEASES || kernel.contains("6.12.58")) -> "Motorola Signature 6.12.58"
             else -> null
         }
         val soc = DeviceInfoPanel.resolveSocName()
@@ -703,6 +715,10 @@ class RootEngine(private val context: Context) {
             appendLog("[!] Module KernelSU déjà chargé sur ce boot (root déjà actif).")
             appendLog("[!] Ses hooks syscall faussent la course du payload.")
             appendLog("[!] Pour tester proprement ce profil : REBOOTE d'abord, puis relance.")
+        }
+
+        if (profile.deviceType == "motorola") {
+            return runMotorola61258Pipeline(profile, runStartedAt)
         }
 
         // Shizuku famille S26/Z Fold 8 (ou toggle par profil) : le payload
@@ -1054,6 +1070,106 @@ class RootEngine(private val context: Context) {
         if (finalStatus == "Success") markRooted(rawProfile.name)
         // Root My Galaxy style: every run lands in a shareable .txt box.
         endRunLog(finalStatus, rawProfile.name, System.currentTimeMillis() - runStartedAt)
+        return finalStatus
+    }
+
+    private suspend fun runMotorola61258Pipeline(profile: DeviceProfile, runStartedAt: Long): String {
+        var finalStatus = "Crash"
+        val exe = File(context.applicationInfo.nativeLibraryDir, "libk61258.so")
+        if (!exe.exists()) {
+            appendLog("[Error] libk61258.so not found in nativeLibraryDir")
+            endRunLog("Failed", profile.name, System.currentTimeMillis() - runStartedAt)
+            return "Failed"
+        }
+
+        appendLog("[Shizuku] Sanity check (id)…")
+        val sanity = executeCommandAndReturnOutput("id; echo rc=\$?", true)
+        appendLog("[Shizuku] ${sanity.ifBlank { "NO OUTPUT — Shizuku command channel is broken" }}")
+
+        runDiagnosticCommand("kill -9 \$(cat /data/local/tmp/exploit.pid) 2>/dev/null; rm -f /data/local/tmp/exploit.pid /data/local/tmp/exploit.log", true)
+        runDiagnosticCommand("mkdir -p /data/local/tmp/uniroot-moto && chmod 755 /data/local/tmp/uniroot-moto", true)
+
+        val manager = if (profile.flavor == "kernelsu_next") "next" else "kernelsu"
+        val logFilePath = "/data/local/tmp/exploit.log"
+        val launchCmd = "cd /data/local/tmp/uniroot-moto && " +
+            "PYB110_DIR=/data/local/tmp/uniroot-moto " +
+            "PYB110_MANAGER=$manager " +
+            "PYB110_KMI=android16-6.12 " +
+            "PYB110_SUSFS=0 " +
+            "PYB110_UNLOAD_GUARD=0 " +
+            "PYB110_DISABLE_ANTIROOT=0 " +
+            "${exe.absolutePath} run > $logFilePath 2>&1 & echo \$! > /data/local/tmp/exploit.pid"
+
+        appendLog("[Exploit] Launching Motorola 6.12.58 pipeline via Shizuku…")
+        appendLog("[CMD] $launchCmd")
+        val rc = runDiagnosticCommand(launchCmd, true)
+        appendLog("[Exploit] Launch rc=$rc")
+
+        appendLog("[Logs] Real-time monitoring (Timeout: 360s)...")
+        var lastLog = ""
+        var hostPid = ""
+        var pidReadTries = 0
+        var success = false
+
+        for (attempt in 1..1440) {
+            delay(250)
+            val currentLog = executeCommandAndReturnOutput("cat $logFilePath 2>/dev/null", true)
+            if (currentLog.length > lastLog.length) {
+                appendLog(currentLog.substring(lastLog.length).trim())
+                lastLog = currentLog
+            }
+
+            if (currentLog.lines().any { it.trim() == "DONE" } ||
+                currentLog.contains("ALREADY_LOADED:") ||
+                (currentLog.contains("MODULE_LOADED") && currentLog.contains("SU_ID_RC=0"))) {
+                success = true; break
+            }
+
+            // Fatal markers — do not retry
+            if (currentLog.contains("KSUD_MISSING:")) {
+                appendLog("[!] Install the KernelSU / KernelSU Next Manager APK first.")
+                finalStatus = "Failed"; break
+            }
+            if (currentLog.contains("STALE_PLANT:")) {
+                appendLog("[!] Cold reboot required before rerunning CVE-2026-98260.")
+                finalStatus = "Failed"; break
+            }
+            if (currentLog.contains("LATE_LOAD_FAIL:") || currentLog.contains("PLANT_FAIL") || currentLog.contains("DIR_MISSING:")) {
+                finalStatus = "Failed"; break
+            }
+
+            if (hostPid.isEmpty() && pidReadTries < 40) {
+                pidReadTries++
+                hostPid = executeCommandAndReturnOutput("cat /data/local/tmp/exploit.pid 2>/dev/null", true).trim()
+            }
+            if (attempt > 12 && hostPid.isNotEmpty()) {
+                val alive = executeCommandAndReturnOutput("test -d /proc/$hostPid && echo a", true).trim().isNotEmpty()
+                if (!alive) { appendLog("[!] Host process (pid $hostPid) died."); break }
+            }
+        }
+
+        val finalLog = executeCommandAndReturnOutput("cat $logFilePath 2>/dev/null", true)
+        if (finalLog.length > lastLog.length) appendLog(finalLog.substring(lastLog.length).trim())
+        if (!success) {
+            if (finalLog.lines().any { it.trim() == "DONE" } ||
+                finalLog.contains("ALREADY_LOADED:") ||
+                (finalLog.contains("MODULE_LOADED") && finalLog.contains("SU_ID_RC=0"))) {
+                success = true
+            }
+        }
+
+        if (success) {
+            finalStatus = "Success"
+            appendLog("[Success] Root acquired!")
+            markRooted(profile.name, profile.flavor)
+        } else if (finalStatus == "Crash") {
+            finalStatus = "Failed"
+            appendLog("[Error] Exploit $finalStatus.")
+        } else {
+            appendLog("[Error] Exploit $finalStatus.")
+        }
+
+        endRunLog(finalStatus, profile.name, System.currentTimeMillis() - runStartedAt)
         return finalStatus
     }
 }

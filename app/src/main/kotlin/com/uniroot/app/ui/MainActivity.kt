@@ -958,6 +958,9 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
                     }
                     newMethodStage = "Failed (rc=$rc)"
                     Toast.makeText(this@MainActivity, msgRes, Toast.LENGTH_LONG).show()
+                    if (DeviceInfoPanel.isMotorolaDevice()) {
+                        engine.appendLog("[NewMethod] Tip: if CVE-2026-43284 is patched on this firmware, switch to Old Exploit (Shizuku CVE-2026-98260).")
+                    }
                 }
             } finally {
                 active = false
@@ -1018,7 +1021,7 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
                     delay(1200)
                     sheetVisible = false
                     refreshInstantRootState()
-                    val offer = !engine.instantRootEnabled &&
+                    val offer = profile.deviceType != "motorola" && !engine.instantRootEnabled &&
                         !instantRootInstalled && InstantRoot(this@MainActivity).assetsAvailable()
                     if (offer) {
                         instantRootOfferVisible = true
