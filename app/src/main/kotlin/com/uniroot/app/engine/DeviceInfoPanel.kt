@@ -140,6 +140,21 @@ object DeviceInfoPanel {
         // SM-S911 / SM-S916 / SM-S918 enabled — bundled android13-5.15 Samsung KDP+DEFEX module works.
     )
 
+    fun isSamsungDevice(): Boolean =
+        Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
+    fun isMotorolaDevice(): Boolean =
+        Build.MANUFACTURER.equals("motorola", ignoreCase = true)
+
+    private val MOTOROLA_NAMES: Map<String, String> = mapOf(
+        "XT2603" to "Motorola Signature",
+    )
+
+    val MOTOROLA_61258_RELEASES: Set<String> = setOf(
+        "6.12.58-android16-6-gb0a9599c6c01-ab14987696-4k",
+        "6.12.58-android16-6-g09eda8c8505a-ab15950084-4k",
+    )
+
     private val SAMSUNG_NAMES: Map<String, String> = mapOf(
         // Galaxy S22
         "SM-S901" to "Galaxy S22",
@@ -207,6 +222,8 @@ object DeviceInfoPanel {
     )
 
     private val SOC_FRIENDLY_NAMES: List<Pair<String, String>> = listOf(
+        "SM8845" to "Snapdragon 8 Gen 5",
+        "CANOE" to "Snapdragon 8 Gen 5 (Canoe)",
         "SM8850" to "Snapdragon 8 Elite Gen 5",
         "SM8750" to "Snapdragon 8 Elite",
         "SM8650" to "Snapdragon 8 Gen 3",
@@ -248,6 +265,10 @@ object DeviceInfoPanel {
         val model = (Build.MODEL ?: "").trim()
         SAMSUNG_NAMES.entries.firstOrNull { model.startsWith(it.key, ignoreCase = true) }
             ?.let { return it.value }
+        MOTOROLA_NAMES.entries.firstOrNull { model.startsWith(it.key, ignoreCase = true) }
+            ?.let { return it.value }
+        val device = (Build.DEVICE ?: "").trim()
+        if (device.equals("vantage", ignoreCase = true)) return "Motorola Signature"
 
         val marketProps = listOf(
             "ro.product.marketname",
@@ -353,6 +374,7 @@ object DeviceInfoPanel {
 
     /** Returns Pair(displayText, trippedBoolean) on Samsung devices, or null on non-Samsung devices. */
     fun knoxInfo(): Pair<String, Boolean>? {
+        if (!isSamsungDevice()) return null
         val warranty = prop("ro.boot.warranty_bit")
             ?: prop("ro.warranty_bit")
             ?: prop("ro.boot.warrantybit")
@@ -455,19 +477,34 @@ object DeviceInfoPanel {
                 )
             }
             if (kmi !in BUNDLED_DF_KMIS) {
+                val moduleLabel = if (isSamsungDevice()) "Samsung KDP/DEFEX modules" else "GKI modules"
                 return CompatibilityVerdict(
                     level = CompatibilityLevel.UNSUPPORTED,
                     badge = "KMI Unsupported",
                     headline = "KMI Not Bundled",
-                    reason = "Detected KMI $kmi is not among the 8 bundled DirtyFrag + Samsung KDP/DEFEX modules.",
+                    reason = "Detected KMI $kmi is not among the 8 bundled DirtyFrag + $moduleLabel.",
                     suggestOldExploit = true,
                 )
             }
+            if (isSamsungDevice()) {
+                return CompatibilityVerdict(
+                    level = CompatibilityLevel.COMPATIBLE,
+                    badge = "Compatible · $kmi",
+                    headline = "Ready to Root",
+                    reason = "arm64-v8a + bundled $kmi Samsung KDP/DEFEX module ready (requires unpatched CVE-2026-43284 firmware).",
+                )
+            }
+            val motoFallback = if (isMotorolaDevice()) {
+                val motoMatch = telemetry.kernelRelease in MOTOROLA_61258_RELEASES || telemetry.kernelRelease.contains("6.12.58")
+                motoMatch
+            } else false
             return CompatibilityVerdict(
                 level = CompatibilityLevel.COMPATIBLE,
                 badge = "Compatible · $kmi",
                 headline = "Ready to Root",
-                reason = "arm64-v8a + bundled $kmi Samsung KDP/DEFEX module ready (requires unpatched CVE-2026-43284 firmware).",
+                reason = "arm64-v8a + bundled $kmi clean GKI module ready (requires unpatched CVE-2026-43284 firmware)." +
+                    if (isMotorolaDevice() && motoFallback) " Old Exploit CVE-2026-98260 fallback available." else "",
+                suggestOldExploit = motoFallback,
             )
         } else {
             if (selectedProfile == null) {
@@ -477,6 +514,33 @@ object DeviceInfoPanel {
                     headline = "Profile Required",
                     reason = "No Old Exploit profile matched this build. Select or import a profile, or check Root My Galaxy in Settings.",
                 )
+            }
+            if (selectedProfile.deviceType == "motorola") {
+                val needsShizuku = true
+                if (!shizukuActive || !shizukuPermitted) {
+                    val why = if (!shizukuActive) "Start Shizuku (Wireless Debugging) first." else "Grant Shizuku permission to UniRoot Next."
+                    return CompatibilityVerdict(
+                        level = CompatibilityLevel.CAUTION,
+                        badge = "Shizuku Required",
+                        headline = "Shizuku Required",
+                        reason = "Motorola profile ${selectedProfile.name} requires Shizuku (UID 2000). $why",
+                    )
+                }
+                return if (telemetry.kernelRelease in MOTOROLA_61258_RELEASES) {
+                    CompatibilityVerdict(
+                        level = CompatibilityLevel.COMPATIBLE,
+                        badge = "Profile Matched",
+                        headline = "Ready to Root",
+                        reason = "Motorola profile ${selectedProfile.name} matched kernel ${telemetry.kernelRelease}.",
+                    )
+                } else {
+                    CompatibilityVerdict(
+                        level = CompatibilityLevel.CAUTION,
+                        badge = "Kernel Mismatch",
+                        headline = "Kernel Not Verified",
+                        reason = "Motorola profile ${selectedProfile.name} selected but kernel ${telemetry.kernelRelease} is not in verified 6.12.58 releases.",
+                    )
+                }
             }
             val needsShizuku = RootEngine.profileNeedsShizuku(selectedProfile.name) || selectedProfile.useShizuku
             if (needsShizuku && (!shizukuActive || !shizukuPermitted)) {
