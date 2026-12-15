@@ -89,6 +89,8 @@
     <string name="field_device_samsung">Samsung</string>
     <string name="field_device_motorola">Motorola</string>
     <string name="field_device_other">Other</string>
+    <string name="field_device_oplus">OnePlus/OPPO</string>
+    <string name="field_device_vivo">iQOO/vivo</string>
     <string name="field_exploit_so">Exploit payload (.so)</string>
     <string name="field_ko">Kernel module (kernelsu.ko)</string>
     <string name="field_ksud">ksud daemon</string>

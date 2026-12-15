@@ -1412,6 +1412,20 @@ internal fun ProfileEditDialog(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        text = stringResource(R.string.field_device_oplus),
+                        colors = if (deviceType == "oplus") ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
+                        onClick = { deviceType = "oplus" },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = stringResource(R.string.field_device_vivo),
+                        colors = if (deviceType == "vivo") ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
+                        onClick = { deviceType = "vivo" },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 SwitchPreference(
                     checked = useShizuku,
                     onCheckedChange = { useShizuku = it },
