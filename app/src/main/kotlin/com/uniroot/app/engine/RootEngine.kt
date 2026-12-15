@@ -46,7 +46,7 @@ class RootEngine(private val context: Context) {
          * the S25 6.6 family only.
          */
         fun profileNeedsShizuku(name: String?): Boolean =
-            name != null && (name.startsWith("S26") || name.startsWith("Z Fold 8") || name.startsWith("F976") || name.startsWith("Motorola Signature"))
+            name != null && (name.startsWith("S26") || name.startsWith("Z Fold 8") || name.startsWith("F976") || name.startsWith("Motorola Signature") || name.startsWith("OnePlus/ColorOS") || name.startsWith("ColorOS") || name.startsWith("iQOO/OriginOS"))
     }
 
     // ---------------------------------------------------------------------
@@ -290,14 +290,27 @@ class RootEngine(private val context: Context) {
                 spec.deviceType, cn?.absolutePath, cr?.absolutePath, spec.flavor))
             changed = true
         }
-        // Motorola Signature profiles — no profiles/* assets required; the exploit
-        // ships as a JNI lib (libk61258.so) and runs entirely via Shizuku.
-        for (motoSpec in listOf(
+        // CVE-2026-98260 profiles — no profiles/* assets; exploit ships as JNI libs, runs via Shizuku.
+        for (spec98260 in listOf(
             DeviceProfile("Motorola Signature 6.12.58 Next", "", "libk61258.so", "", "", "motorola", null, null, "kernelsu_next", true),
             DeviceProfile("Motorola Signature 6.12.58", "", "libk61258.so", "", "", "motorola", null, null, "kernelsu", true),
+            DeviceProfile("OnePlus/ColorOS 6.18.21 Next", "", "libk61821.so", "", "", "oplus", null, null, "kernelsu_next", true),
+            DeviceProfile("OnePlus/ColorOS 6.18.21", "", "libk61821.so", "", "", "oplus", null, null, "kernelsu", true),
+            DeviceProfile("OnePlus/ColorOS 6.12.69 Next", "", "libk61269.so", "", "", "oplus", null, null, "kernelsu_next", true),
+            DeviceProfile("OnePlus/ColorOS 6.12.69", "", "libk61269.so", "", "", "oplus", null, null, "kernelsu", true),
+            DeviceProfile("OnePlus/ColorOS 6.12.38 Next", "", "libk61238.so", "", "", "oplus", null, null, "kernelsu_next", true),
+            DeviceProfile("OnePlus/ColorOS 6.12.38", "", "libk61238.so", "", "", "oplus", null, null, "kernelsu", true),
+            DeviceProfile("ColorOS 6.12.58 Next", "", "libk61258.so", "", "", "oplus", null, null, "kernelsu_next", true),
+            DeviceProfile("ColorOS 6.12.58", "", "libk61258.so", "", "", "oplus", null, null, "kernelsu", true),
+            DeviceProfile("OnePlus/ColorOS 6.6.118 Next", "", "libk66118.so", "", "", "oplus", null, null, "kernelsu_next", true),
+            DeviceProfile("OnePlus/ColorOS 6.6.118", "", "libk66118.so", "", "", "oplus", null, null, "kernelsu", true),
+            DeviceProfile("iQOO/OriginOS 6.12.58 Next", "", "libk61258.so", "", "", "vivo", null, null, "kernelsu_next", true),
+            DeviceProfile("iQOO/OriginOS 6.12.58", "", "libk61258.so", "", "", "vivo", null, null, "kernelsu", true),
+            DeviceProfile("iQOO/OriginOS 6.12.23 Next", "", "libk61223.so", "", "", "vivo", null, null, "kernelsu_next", true),
+            DeviceProfile("iQOO/OriginOS 6.12.23", "", "libk61223.so", "", "", "vivo", null, null, "kernelsu", true),
         )) {
-            if (profiles.none { it.name == motoSpec.name }) {
-                profiles.add(motoSpec)
+            if (profiles.none { it.name == spec98260.name }) {
+                profiles.add(spec98260)
                 changed = true
             }
         }
@@ -632,7 +645,9 @@ class RootEngine(private val context: Context) {
             model.startsWith("SM-S936", true) ||
             model.startsWith("SM-S937", true) ||
             model.startsWith("SM-S938", true)
+        val cveSpec = DeviceInfoPanel.CVE98260_BY_RELEASE[kernel]
         val matched: String? = when {
+            cveSpec != null -> cveSpec.profilePrefix
             (model.startsWith("SM-F971", true) || model.startsWith("SM-F976", true)) && kernel.contains("6.12.58") -> "F976X 6.12.58"
             model.startsWith("SM-S948", true) && kernel.contains("6.12.69") -> "S26 Ultra 6.12.69 ZZHK"
             isS25Family && kernel.contains("6.6.127") && incremental.contains("ZZI4", true) -> "S25 6.6.127 ZZI4"
@@ -717,8 +732,8 @@ class RootEngine(private val context: Context) {
             appendLog("[!] Pour tester proprement ce profil : REBOOTE d'abord, puis relance.")
         }
 
-        if (profile.deviceType == "motorola") {
-            return runMotorola61258Pipeline(profile, runStartedAt)
+        if (profile.deviceType in setOf("motorola", "oplus", "vivo") || File(profile.pathSo).name.startsWith("libk")) {
+            return runCve98260Pipeline(profile, runStartedAt)
         }
 
         // Shizuku famille S26/Z Fold 8 (ou toggle par profil) : le payload
@@ -1073,11 +1088,18 @@ class RootEngine(private val context: Context) {
         return finalStatus
     }
 
-    private suspend fun runMotorola61258Pipeline(profile: DeviceProfile, runStartedAt: Long): String {
+    private suspend fun runCve98260Pipeline(profile: DeviceProfile, runStartedAt: Long): String {
         var finalStatus = "Crash"
-        val exe = File(context.applicationInfo.nativeLibraryDir, "libk61258.so")
+        val kernel = DeviceInfoPanel.kernelRelease()
+        val spec = DeviceInfoPanel.CVE98260_BY_RELEASE[kernel]
+        val libName = File(profile.pathSo).name.takeIf { it.startsWith("libk") && it.endsWith(".so") }
+            ?: spec?.libName ?: "libk61258.so"
+        val kmi = spec?.kmi ?: DeviceInfoPanel.parseKmi(kernel) ?: "android16-6.12"
+        val oplus = if (profile.deviceType == "oplus" || spec?.oplusGuards == true) "1" else "0"
+
+        val exe = File(context.applicationInfo.nativeLibraryDir, libName)
         if (!exe.exists()) {
-            appendLog("[Error] libk61258.so not found in nativeLibraryDir")
+            appendLog("[Error] $libName not found in nativeLibraryDir")
             endRunLog("Failed", profile.name, System.currentTimeMillis() - runStartedAt)
             return "Failed"
         }
@@ -1087,20 +1109,20 @@ class RootEngine(private val context: Context) {
         appendLog("[Shizuku] ${sanity.ifBlank { "NO OUTPUT — Shizuku command channel is broken" }}")
 
         runDiagnosticCommand("kill -9 \$(cat /data/local/tmp/exploit.pid) 2>/dev/null; rm -f /data/local/tmp/exploit.pid /data/local/tmp/exploit.log", true)
-        runDiagnosticCommand("mkdir -p /data/local/tmp/uniroot-moto && chmod 755 /data/local/tmp/uniroot-moto", true)
+        runDiagnosticCommand("mkdir -p /data/local/tmp/uniroot-98260 && chmod 755 /data/local/tmp/uniroot-98260", true)
 
         val manager = if (profile.flavor == "kernelsu_next") "next" else "kernelsu"
         val logFilePath = "/data/local/tmp/exploit.log"
-        val launchCmd = "cd /data/local/tmp/uniroot-moto && " +
-            "PYB110_DIR=/data/local/tmp/uniroot-moto " +
+        val launchCmd = "cd /data/local/tmp/uniroot-98260 && " +
+            "PYB110_DIR=/data/local/tmp/uniroot-98260 " +
             "PYB110_MANAGER=$manager " +
-            "PYB110_KMI=android16-6.12 " +
+            "PYB110_KMI=$kmi " +
             "PYB110_SUSFS=0 " +
-            "PYB110_UNLOAD_GUARD=0 " +
-            "PYB110_DISABLE_ANTIROOT=0 " +
+            "PYB110_UNLOAD_GUARD=$oplus " +
+            "PYB110_DISABLE_ANTIROOT=$oplus " +
             "${exe.absolutePath} run > $logFilePath 2>&1 & echo \$! > /data/local/tmp/exploit.pid"
 
-        appendLog("[Exploit] Launching Motorola 6.12.58 pipeline via Shizuku…")
+        appendLog("[Exploit] Launching CVE-2026-98260 ($libName / $kmi) via Shizuku…")
         appendLog("[CMD] $launchCmd")
         val rc = runDiagnosticCommand(launchCmd, true)
         appendLog("[Exploit] Launch rc=$rc")
