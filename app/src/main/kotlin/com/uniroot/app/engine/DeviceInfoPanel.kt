@@ -39,6 +39,13 @@ data class InstalledManagerInfo(
     val isNext: Boolean,
 )
 
+data class Cve98260Spec(
+    val profilePrefix: String,
+    val libName: String,
+    val kmi: String,
+    val oplusGuards: Boolean,
+)
+
 data class DeviceTelemetry(
     val marketingName: String,
     val modelCode: String,
@@ -146,6 +153,12 @@ object DeviceInfoPanel {
     fun isMotorolaDevice(): Boolean =
         Build.MANUFACTURER.equals("motorola", ignoreCase = true)
 
+    fun isOplusDevice(): Boolean =
+        Build.MANUFACTURER.lowercase() in setOf("oneplus", "oppo", "realme")
+
+    fun isVivoIqooDevice(): Boolean =
+        Build.MANUFACTURER.lowercase() in setOf("vivo", "iqoo")
+
     private val MOTOROLA_NAMES: Map<String, String> = mapOf(
         "XT2603" to "Motorola Signature",
     )
@@ -153,6 +166,22 @@ object DeviceInfoPanel {
     val MOTOROLA_61258_RELEASES: Set<String> = setOf(
         "6.12.58-android16-6-gb0a9599c6c01-ab14987696-4k",
         "6.12.58-android16-6-g09eda8c8505a-ab15950084-4k",
+    )
+
+    val CVE98260_BY_RELEASE: Map<String, Cve98260Spec> = mapOf(
+        "6.18.21-android17-5-gf957accaf563-ab15926176-4k" to Cve98260Spec("OnePlus/ColorOS 6.18.21", "libk61821.so", "android17-6.18", true),
+        "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k" to Cve98260Spec("OnePlus/ColorOS 6.18.21", "libk61821.so", "android17-6.18", true),
+        "6.12.69-android16-6-g242e1a07f878-ab15865446-4k" to Cve98260Spec("OnePlus/ColorOS 6.12.69", "libk61269.so", "android16-6.12", true),
+        "6.12.69-android16-6-g5fd39602326e-ab16372235-4k" to Cve98260Spec("OnePlus/ColorOS 6.12.69", "libk61269.so", "android16-6.12", true),
+        "6.12.38-android16-5-g844001fb8721-ab14552068-4k" to Cve98260Spec("OnePlus/ColorOS 6.12.38", "libk61238.so", "android16-6.12", true),
+        "6.12.58-android16-6-gb0a9599c6c01-ab14987696-4k" to Cve98260Spec("Motorola Signature 6.12.58", "libk61258.so", "android16-6.12", false),
+        "6.12.58-android16-6-g09eda8c8505a-ab15950084-4k" to Cve98260Spec("Motorola Signature 6.12.58", "libk61258.so", "android16-6.12", false),
+        "6.12.58-android16-6-g7704a1ae279b-ab15213644-4k" to Cve98260Spec("ColorOS 6.12.58", "libk61258.so", "android16-6.12", true),
+        "6.12.58-android16-6-g0a092cc0037a-abogki521987229-4k" to Cve98260Spec("iQOO/OriginOS 6.12.58", "libk61258.so", "android16-6.12", false),
+        "6.12.58-android16-6-gdd6fd5c98918-abogki543627742-4k" to Cve98260Spec("iQOO/OriginOS 6.12.58", "libk61258.so", "android16-6.12", false),
+        "6.12.23-android16-5-g41f4cb1fa7c7-abogki465038634-4k" to Cve98260Spec("iQOO/OriginOS 6.12.23", "libk61223.so", "android16-6.12", false),
+        "6.6.118-android15-8-g9bc34d5b0c79-abogki537459655-4k" to Cve98260Spec("OnePlus/ColorOS 6.6.118", "libk66118.so", "android15-6.6", true),
+        "6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k" to Cve98260Spec("OnePlus/ColorOS 6.6.118", "libk66118.so", "android15-6.6", true),
     )
 
     private val SAMSUNG_NAMES: Map<String, String> = mapOf(
@@ -221,6 +250,35 @@ object DeviceInfoPanel {
         "SM-X926" to "Galaxy Tab S10 Ultra 5G",
     )
 
+    private val OPLUS_VIVO_NAMES: Map<String, String> = mapOf(
+        "PLZ110" to "OnePlus 15T",
+        "PLK110" to "OnePlus 15",
+        "PYB110" to "OnePlus 16",
+        "PLR110" to "OnePlus Ace6T",
+        "PLQ110" to "OnePlus Ace6",
+        "PKR110" to "OnePlus Ace5 Pro",
+        "PMS110" to "OnePlus Ace7 Pro",
+        "PYF110" to "OnePlus Ace7",
+        "PMB110" to "OnePlus Ace6 Ultra",
+        "OPD2513" to "OnePlus Pad3 Pro",
+        "OPD2413" to "OnePlus Pad2 Pro",
+        "PMA110" to "OPPO Find X9 Ultra",
+        "PLG110" to "OPPO Find X9 Pro",
+        "PLJ110" to "OPPO Find X9",
+        "PME110EX" to "OPPO Find X9s Pro",
+        "PMX110" to "OPPO Find X10",
+        "PKJ110" to "OPPO Find X8 Ultra",
+        "PKH110" to "OPPO Find N5",
+        "OPD2512" to "OPPO Pad Mini",
+        "OPD2511" to "OPPO Pad 5 Pro",
+        "OPD2409" to "OPPO Pad4 Pro",
+        "RMX5200" to "Realme GT8 Pro",
+        "RMX6699" to "Realme GT8",
+        "RMX5010" to "Realme GT7 Pro",
+        "RMX8899" to "Realme Neo8",
+        "V2505A" to "iQOO 15",
+    )
+
     private val SOC_FRIENDLY_NAMES: List<Pair<String, String>> = listOf(
         "SM8845" to "Snapdragon 8 Gen 5",
         "CANOE" to "Snapdragon 8 Gen 5 (Canoe)",
@@ -267,6 +325,7 @@ object DeviceInfoPanel {
             ?.let { return it.value }
         MOTOROLA_NAMES.entries.firstOrNull { model.startsWith(it.key, ignoreCase = true) }
             ?.let { return it.value }
+        OPLUS_VIVO_NAMES[model]?.let { return it }
         val device = (Build.DEVICE ?: "").trim()
         if (device.equals("vantage", ignoreCase = true)) return "Motorola Signature"
 
@@ -494,17 +553,14 @@ object DeviceInfoPanel {
                     reason = "arm64-v8a + bundled $kmi Samsung KDP/DEFEX module ready (requires unpatched CVE-2026-43284 firmware).",
                 )
             }
-            val motoFallback = if (isMotorolaDevice()) {
-                val motoMatch = telemetry.kernelRelease in MOTOROLA_61258_RELEASES || telemetry.kernelRelease.contains("6.12.58")
-                motoMatch
-            } else false
+            val has98260 = telemetry.kernelRelease in CVE98260_BY_RELEASE || (isMotorolaDevice() && telemetry.kernelRelease.contains("6.12.58"))
             return CompatibilityVerdict(
                 level = CompatibilityLevel.COMPATIBLE,
                 badge = "Compatible · $kmi",
                 headline = "Ready to Root",
                 reason = "arm64-v8a + bundled $kmi clean GKI module ready (requires unpatched CVE-2026-43284 firmware)." +
-                    if (isMotorolaDevice() && motoFallback) " Old Exploit CVE-2026-98260 fallback available." else "",
-                suggestOldExploit = motoFallback,
+                    if (has98260) " Old Exploit CVE-2026-98260 fallback available." else "",
+                suggestOldExploit = has98260,
             )
         } else {
             if (selectedProfile == null) {
@@ -515,30 +571,30 @@ object DeviceInfoPanel {
                     reason = "No Old Exploit profile matched this build. Select or import a profile, or check Root My Galaxy in Settings.",
                 )
             }
-            if (selectedProfile.deviceType == "motorola") {
-                val needsShizuku = true
+            if (selectedProfile.deviceType in setOf("motorola", "oplus", "vivo")) {
                 if (!shizukuActive || !shizukuPermitted) {
                     val why = if (!shizukuActive) "Start Shizuku (Wireless Debugging) first." else "Grant Shizuku permission to UniRoot Next."
                     return CompatibilityVerdict(
                         level = CompatibilityLevel.CAUTION,
                         badge = "Shizuku Required",
                         headline = "Shizuku Required",
-                        reason = "Motorola profile ${selectedProfile.name} requires Shizuku (UID 2000). $why",
+                        reason = "Profile ${selectedProfile.name} requires Shizuku (UID 2000). $why",
                     )
                 }
-                return if (telemetry.kernelRelease in MOTOROLA_61258_RELEASES) {
+                val spec = CVE98260_BY_RELEASE[telemetry.kernelRelease]
+                return if (spec != null && selectedProfile.pathSo.endsWith(spec.libName)) {
                     CompatibilityVerdict(
                         level = CompatibilityLevel.COMPATIBLE,
                         badge = "Profile Matched",
                         headline = "Ready to Root",
-                        reason = "Motorola profile ${selectedProfile.name} matched kernel ${telemetry.kernelRelease}.",
+                        reason = "Verified CVE-2026-98260 (${spec.libName}) ready for ${telemetry.kernelRelease}.",
                     )
                 } else {
                     CompatibilityVerdict(
                         level = CompatibilityLevel.CAUTION,
                         badge = "Kernel Mismatch",
                         headline = "Kernel Not Verified",
-                        reason = "Motorola profile ${selectedProfile.name} selected but kernel ${telemetry.kernelRelease} is not in verified 6.12.58 releases.",
+                        reason = "Profile ${selectedProfile.name} selected, but kernel ${telemetry.kernelRelease} is not in the verified CVE-2026-98260 table for ${selectedProfile.pathSo}.",
                     )
                 }
             }
