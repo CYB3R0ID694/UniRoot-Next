@@ -6,7 +6,7 @@ plugins {
 }
 
 val appName = "UniRoot Next"
-val appVersionName = "5.4.1"
+val appVersionName = "5.4.2"
 
 android {
     namespace = "com.uniroot.app"
@@ -19,7 +19,7 @@ android {
         applicationId = "com.example.universalsystemporter"
         minSdk = 31
         targetSdk = 37
-        versionCode = 306
+        versionCode = 307
         versionName = appVersionName
     }
     signingConfigs {
