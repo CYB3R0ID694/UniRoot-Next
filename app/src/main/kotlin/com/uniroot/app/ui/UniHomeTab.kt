@@ -323,7 +323,7 @@ private fun HeroStatusCard(
         isRunning -> "ROOTING"
         isRooted -> "ROOTED"
         verdict.level == CompatibilityLevel.COMPATIBLE -> "READY"
-        verdict.level == CompatibilityLevel.CAUTION -> "ACTION NEEDED"
+        verdict.level == CompatibilityLevel.CAUTION -> if (state.newMethod) "CAUTION" else "ACTION NEEDED"
         else -> "UNSUPPORTED"
     }
     val pulseMode = when {
@@ -1090,17 +1090,6 @@ private fun NewMethodConfigCards(
                     onCheckedChange = actions::onNewMethodSoftRebootChanged,
                     title = stringResource(R.string.new_method_soft_reboot_title),
                     summary = stringResource(R.string.new_method_soft_reboot_summary),
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    thickness = 0.5.dp,
-                    color = MiuixTheme.colorScheme.dividerLine,
-                )
-                SwitchPreference(
-                    checked = state.newMethodDisableModules,
-                    onCheckedChange = actions::onNewMethodDisableModulesChanged,
-                    title = stringResource(R.string.new_method_disable_modules_title),
-                    summary = stringResource(R.string.new_method_disable_modules_summary),
                 )
             }
         }

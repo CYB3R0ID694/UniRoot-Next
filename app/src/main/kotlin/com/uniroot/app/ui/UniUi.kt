@@ -125,7 +125,6 @@ data class UniUiState(
     // New Method state & ksud updater
     val newMethodBootEnabled: Boolean = false,
     val newMethodAutoSoftReboot: Boolean = true,
-    val newMethodDisableModules: Boolean = false,
     val newMethodProgress: Int = 0,
     val newMethodStage: String = "",
     val ksudNextProfiles: List<KsudNextProfile> = emptyList(),
@@ -165,7 +164,6 @@ interface UniActions {
     // New Method
     fun onNewMethodBootChanged(enabled: Boolean)
     fun onNewMethodSoftRebootChanged(enabled: Boolean)
-    fun onNewMethodDisableModulesChanged(enabled: Boolean)
     fun onKsudNextProfileChanged(id: String)
     fun onKsudClassicProfileChanged(id: String)
     fun onCheckKsudUpdates(forceRefresh: Boolean)

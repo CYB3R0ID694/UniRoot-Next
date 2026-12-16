@@ -100,7 +100,6 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
     // New Method state & smart ksud updater
     private var newMethodBootEnabled by mutableStateOf(false)
     private var newMethodSoftReboot by mutableStateOf(true)
-    private var newMethodDisableModules by mutableStateOf(false)
     private var newMethodProgress by mutableIntStateOf(0)
     private var newMethodStage by mutableStateOf("")
     private var ksudNextProfiles by mutableStateOf<List<KsudNextProfile>>(emptyList())
@@ -145,7 +144,6 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
             dePrefs.edit().putBoolean(NewMethodBootReceiver.PREF_NEXT, ksuNextMode).apply()
         }
         newMethodSoftReboot = dePrefs.getBoolean(NewMethodBootReceiver.PREF_AUTO_SOFT_REBOOT, true)
-        newMethodDisableModules = dePrefs.getBoolean(NewMethodBootReceiver.PREF_DISABLE_MODULES, false)
 
         // Track New Method boot toggle cleanly in CE prefs while falling back to component state on upgrade.
         val receiverEnabled = runCatching {
@@ -234,7 +232,6 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
                     injectConfirmVisible = injectConfirmVisible,
                     newMethodBootEnabled = newMethodBootEnabled,
                     newMethodAutoSoftReboot = newMethodSoftReboot,
-                    newMethodDisableModules = newMethodDisableModules,
                     newMethodProgress = newMethodProgress,
                     newMethodStage = newMethodStage,
                     ksudNextProfiles = ksudNextProfiles,
@@ -312,13 +309,6 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
                         createDeviceProtectedStorageContext()
                             .getSharedPreferences(NewMethodBootReceiver.PREFS, MODE_PRIVATE)
                             .edit().putBoolean(NewMethodBootReceiver.PREF_AUTO_SOFT_REBOOT, enabled).apply()
-                    }
-
-                    override fun onNewMethodDisableModulesChanged(enabled: Boolean) {
-                        newMethodDisableModules = enabled
-                        createDeviceProtectedStorageContext()
-                            .getSharedPreferences(NewMethodBootReceiver.PREFS, MODE_PRIVATE)
-                            .edit().putBoolean(NewMethodBootReceiver.PREF_DISABLE_MODULES, enabled).apply()
                     }
 
                     override fun onKsudNextProfileChanged(id: String) {
@@ -923,7 +913,6 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
                         this@MainActivity,
                         ksuNextMode,
                         newMethodSoftReboot,
-                        newMethodDisableModules,
                         { line -> engine.appendLog(line.trimEnd()) },
                         { pct, stage ->
                             runOnUiThread {
@@ -950,13 +939,14 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
                         restartKsuManager()
                     }
                 } else {
-                    val msgRes = when (rc) {
-                        1 -> R.string.new_method_rc_ksud
-                        2 -> R.string.new_method_rc_patch
-                        3 -> R.string.new_method_rc_logbuffer
-                        else -> R.string.new_method_failed
+                    val (msgRes, stageLabel) = when (rc) {
+                        1 -> R.string.new_method_rc_ksud to "ksud exited with error (rc=1)"
+                        2 -> R.string.new_method_rc_timeout to "Timed out / check log (rc=2)"
+                        3 -> R.string.new_method_rc_patch to "Device may not be vulnerable (rc=3)"
+                        df.root.DFBridge.RC_LOG_BUFFER_OFF -> R.string.new_method_rc_logbuffer to "Log buffer is Off"
+                        else -> R.string.new_method_failed to "Failed (rc=$rc)"
                     }
-                    newMethodStage = "Failed (rc=$rc)"
+                    newMethodStage = stageLabel
                     Toast.makeText(this@MainActivity, msgRes, Toast.LENGTH_LONG).show()
                 }
             } finally {

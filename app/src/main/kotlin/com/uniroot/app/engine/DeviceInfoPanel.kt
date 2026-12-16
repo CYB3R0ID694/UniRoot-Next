@@ -463,6 +463,14 @@ object DeviceInfoPanel {
                     suggestOldExploit = true,
                 )
             }
+            if (kmi == "android14-6.1") {
+                return CompatibilityVerdict(
+                    level = CompatibilityLevel.CAUTION,
+                    badge = "Caution · $kmi",
+                    headline = "Firmware Dependent",
+                    reason = "Bundled $kmi Samsung KDP/DEFEX module ready, but many kernel 6.1 builds are patched or mitigated against CVE-2026-43284.",
+                )
+            }
             return CompatibilityVerdict(
                 level = CompatibilityLevel.COMPATIBLE,
                 badge = "Compatible · $kmi",

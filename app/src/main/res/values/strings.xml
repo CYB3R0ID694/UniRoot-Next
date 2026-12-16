@@ -36,13 +36,12 @@
     <string name="new_method_boot_summary">Re-roots the phone automatically at every boot (before first unlock)</string>
     <string name="new_method_soft_reboot_title">Auto soft reboot</string>
     <string name="new_method_soft_reboot_summary">Soft reboots after rooting so Zygisk, LSPosed, Vector and module mounts start cleanly</string>
-    <string name="new_method_disable_modules_title">Disable KSU modules</string>
-    <string name="new_method_disable_modules_summary">Mark every installed module disabled before rooting — recovery aid if a broken module bootloops the phone</string>
     <string name="new_method_advanced_info">New method settings (Start on boot, Auto soft reboot) are on the home screen — right under the method switch. Nothing else to configure: no profile, no setup.</string>
     <string name="new_method_about">New method = DirtyFrag engine (dfroot): root from the app alone, at every boot when enabled. Completely independent from the old method, profiles and instant root.</string>
     <string name="new_method_rooted_no_grant">Phone is rooted — allow UniRoot Next in KernelSU (Next) to confirm it in-app</string>
     <string name="new_method_failed">New method failed — see the log (a retry or a reboot helps)</string>
     <string name="new_method_rc_ksud">Root armed but ksud exited with an error — see the log</string>
+    <string name="new_method_rc_timeout">Engine timed out or failed — see the log (a retry or reboot may help)</string>
     <string name="new_method_rc_patch">Failed to patch files — the device may not be vulnerable (kernel too new or mitigated)</string>
     <string name="new_method_rc_logbuffer">Log buffer is Off — set Developer Options → Log buffer size to any value, then retry</string>
     <string name="flavor_kernelsu">KernelSU</string>

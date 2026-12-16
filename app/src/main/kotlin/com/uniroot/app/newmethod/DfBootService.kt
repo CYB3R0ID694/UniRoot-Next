@@ -77,7 +77,6 @@ class DfBootService : Service() {
                 .getSharedPreferences(NewMethodBootReceiver.PREFS, Context.MODE_PRIVATE)
             val next = prefs.getBoolean(NewMethodBootReceiver.PREF_NEXT, true)
             val softReboot = prefs.getBoolean(NewMethodBootReceiver.PREF_AUTO_SOFT_REBOOT, true)
-            val disableModules = prefs.getBoolean(NewMethodBootReceiver.PREF_DISABLE_MODULES, false)
 
             // 1. Wait for the first unlock (CE storage) — ≤4 min.
             var waited = 0
@@ -98,7 +97,7 @@ class DfBootService : Service() {
                     return
                 }
                 bootLog("=== boot attempt $attempt/6 (next=$next) ===")
-                val rc = DfEngine.run(applicationContext, next, softReboot, disableModules, { msg ->
+                val rc = DfEngine.run(applicationContext, next, softReboot, { msg ->
                     bootLog(msg.trim())
                 }, { _, _ -> })
                 bootLog("=== attempt $attempt rc=$rc ===")

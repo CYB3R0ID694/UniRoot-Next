@@ -30,6 +30,8 @@ import java.security.SecureRandom;
  */
 public final class DFBridge {
 
+    public static final int RC_LOG_BUFFER_OFF = 4;
+
     private static String loadedLib = null;
     private static String isolatedLib = null;
     private static Method isolatedNativeRunAll = null;
@@ -133,7 +135,7 @@ public final class DFBridge {
             if (!logTag.isEmpty() && Character.toUpperCase(logTag.charAt(0)) == 'S') {
                 reporter.report("ERROR: Developer Options -> 'Log buffer size' is set to Off.\n"
                         + "Change it to any other value and retry.\n");
-                return 2;
+                return RC_LOG_BUFFER_OFF;
             }
 
             IpSecManager ipsec = (IpSecManager) context.getSystemService(Context.IPSEC_SERVICE);
@@ -301,31 +303,6 @@ public final class DFBridge {
             }
         } catch (Exception ignored) {
         }
-    }
-
-    /**
-     * Recovery aid (ported from DFRoot's bootstrap): mark every installed KernelSU
-     * module disabled BEFORE the exploit runs, so a broken module can't bootloop the
-     * next boot. Best-effort: a missing /data/adb/modules simply yields 0.
-     *
-     * @return the number of modules marked disabled.
-     */
-    public static int disableModulesIfNeeded(Context context) {
-        java.io.File modules = new java.io.File("/data/adb/modules");
-        java.io.File[] entries = modules.listFiles();
-        if (entries == null) return 0;
-        int n = 0;
-        for (java.io.File dir : entries) {
-            if (!dir.isDirectory()) continue;
-            if (dir.getName().startsWith(".")) continue;
-            java.io.File disable = new java.io.File(dir, "disable");
-            if (disable.exists()) continue;
-            try {
-                if (disable.createNewFile()) n++;
-            } catch (IOException ignored) {
-            }
-        }
-        return n;
     }
 
     private static void copyFile(File src, File dest) throws IOException {

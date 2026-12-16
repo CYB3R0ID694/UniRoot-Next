@@ -28,11 +28,11 @@ object DfEngine {
         context: Context,
         ksuNext: Boolean,
         softReboot: Boolean,
-        disableModules: Boolean = false,
         onLog: (String) -> Unit,
         onProgress: (Int, String) -> Unit,
     ): Int {
         val done = AtomicBoolean(false)
+        var sawSignal6 = false
         stage = "Loading DF engine…"
         milestone = 12
         onProgress(milestone, stage)
@@ -40,12 +40,6 @@ object DfEngine {
         df.root.DFBridge.load(ksuNext)
         val flavor = if (ksuNext) "KernelSU Next" else "KernelSU"
         onLog("[Engine] app=v${com.uniroot.app.BuildConfig.VERSION_NAME}, flavor=$flavor, softReboot=$softReboot")
-        if (disableModules) {
-            // Recovery aid (DFRoot): mark every installed module disabled BEFORE the exploit,
-            // so a broken module can't bootloop the next boot. Best-effort, never fatal.
-            val n = runCatching { df.root.DFBridge.disableModulesIfNeeded(context) }.getOrDefault(0)
-            onLog("[Engine] disable-modules: marked $n module(s) disabled")
-        }
         stage = "DF engine ready ($flavor)"
         milestone = 25
         onProgress(milestone, stage)
@@ -65,6 +59,7 @@ object DfEngine {
                     if (msg.isNullOrBlank()) return
                     onLog(msg)
                     val line = msg.trim()
+                    if (line.contains("signal 6")) sawSignal6 = true
                     when {
                         line.startsWith("encap port") -> {
                             stage = "IpSec SA allocated…"; if (milestone < 45) milestone = 45
@@ -88,7 +83,18 @@ object DfEngine {
         if (rc == 0) {
             onProgress(100, "Phone rooted ✓")
         } else {
-            onProgress(milestone.coerceAtMost(90), "Failed (engine rc=$rc) — see log")
+            val failStage = when (rc) {
+                1 -> "ksud exited with error (rc=1)"
+                2 -> "Timed out / check log (rc=2)"
+                3 -> {
+                    val detail = if (sawSignal6) " (unmodified crash_dump64 aborted with SIGABRT)" else ""
+                    onLog("[Engine] Patch failed (rc=3)$detail — firmware/kernel is likely patched or mitigated against CVE-2026-43284.")
+                    "Device may not be vulnerable (rc=3)"
+                }
+                df.root.DFBridge.RC_LOG_BUFFER_OFF -> "Log buffer is Off (Developer Options)"
+                else -> "Failed (engine rc=$rc) — see log"
+            }
+            onProgress(milestone.coerceAtMost(90), failStage)
         }
         return rc
     }
