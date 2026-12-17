@@ -1,6 +1,9 @@
 package com.uniroot.app.newmethod
 
 import android.content.Context
+import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -21,6 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object DfEngine {
 
+    private const val TAG = "UniRoot-DirtyFrag"
+
     @Volatile private var stage: String = "Chargement moteur DF…"
     @Volatile private var milestone: Int = 12
 
@@ -31,6 +36,16 @@ object DfEngine {
         onLog: (String) -> Unit,
         onProgress: (Int, String) -> Unit,
     ): Int {
+        val startedAt = SystemClock.elapsedRealtime()
+        fun report(line: String) {
+            Log.i(TAG, line)
+            onLog(line)
+        }
+        report("[Device] model=${Build.MODEL}, kernel=${System.getProperty("os.version")}, build=${Build.DISPLAY}, patch=${Build.VERSION.SECURITY_PATCH}, abi=${Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"}")
+        report("[Engine] flavor=${if (ksuNext) "next" else "classic"}, softReboot=$softReboot")
+        if (ksuNext && df.root.DFBridge.isS23Kernel()) {
+            report("[Engine] S23 kernel detected (5.15.197-android13) — using the proven S23 ksud path automatically")
+        }
         val done = AtomicBoolean(false)
         var sawSignal6 = false
         stage = "Loading DF engine…"
@@ -57,7 +72,7 @@ object DfEngine {
             df.root.DFBridge.run(context, ksuNext, softReboot, object : df.root.IReporter {
                 override fun report(msg: String?) {
                     if (msg.isNullOrBlank()) return
-                    onLog(msg)
+                    report(msg.trimEnd())
                     val line = msg.trim()
                     if (line.contains("signal 6")) sawSignal6 = true
                     when {
@@ -80,6 +95,7 @@ object DfEngine {
             done.set(true)
             ticker.join(1500)
         }
+        report("[Engine] result=$rc, elapsedMs=${SystemClock.elapsedRealtime() - startedAt}, lastStage=$stage")
         if (rc == 0) {
             onProgress(100, "Phone rooted ✓")
         } else {

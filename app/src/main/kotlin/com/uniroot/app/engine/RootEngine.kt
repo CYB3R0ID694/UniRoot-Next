@@ -131,26 +131,18 @@ class RootEngine(private val context: Context) {
      */
     private fun refreshBundledBinaries() {
         val extDir = context.getExternalFilesDir(null) ?: return
-        val mapping = mapOf(
-            "s93XX" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s25-zzhl" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s25-zzi4" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s25-zzi4-classic" to listOf("cve-2026-43499", "cve-2026-43499-root"),
-            "s26u-zzhk" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s93XX-next" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s25-zzhl-next" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s25-zzi4-next" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s26u-zzhk-next" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s23" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "s23-next" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "zfold8" to listOf("cve.so", "kernelsu.ko", "ksud"),
-            "zfold8-next" to listOf("cve.so", "kernelsu.ko", "ksud"),
-        )
-        for ((dir, files) in mapping) {
-            for (name in files) {
+        for (spec in defaultSpecs()) {
+            val pairs = mutableListOf(
+                spec.soAsset to File(extDir, "${spec.dir}/cve.so"),
+                spec.koAsset to File(extDir, "${spec.dir}/kernelsu.ko"),
+                spec.ksudAsset to File(extDir, "${spec.dir}/ksud"),
+            )
+            if (spec.classic) {
+                pairs += "profiles/s25-zzi4-classic/cve-2026-43499" to File(extDir, "${spec.dir}/cve-classic")
+                pairs += "profiles/s25-zzi4-classic/cve-2026-43499-root" to File(extDir, "${spec.dir}/cve-root")
+            }
+            for ((asset, staged) in pairs) {
                 runCatching {
-                    val asset = "profiles/$dir/$name"
-                    val staged = File(extDir, "$dir/$name")
                     if (!staged.exists()) return@runCatching
                     val aMd5 = context.assets.open(asset).use { input ->
                         val md = java.security.MessageDigest.getInstance("MD5")
@@ -245,29 +237,65 @@ class RootEngine(private val context: Context) {
     }
 
     private data class DefaultSpec(
-        val name: String, val flavor: String, val dir: String,
-        val deviceType: String, val classic: Boolean,
+        val name: String,
+        val flavor: String,
+        val dir: String,
+        val deviceType: String,
+        val classic: Boolean,
+        val soAsset: String = "profiles/$dir/cve.so",
+        val koAsset: String = "profiles/$dir/kernelsu.ko",
+        val ksudAsset: String = "profiles/$dir/ksud",
     )
 
     /**
-     * Bundled profiles (specs). Profiles are created when MISSING only, so a new
-     * APK with extra profiles (e.g. the KernelSU-Next set) augments existing
-     * installs without touching user-created profiles or edits.
+     * Bundled profiles (specs). Identical binaries across flavors/variants share a single
+     * canonical asset path in the APK and are staged into each profile's own directory on disk.
      */
     private fun defaultSpecs() = listOf(
         DefaultSpec("S93XX (Samsung S25)", "kernelsu", "s93XX", "samsung", false),
         DefaultSpec("Oppo X9", "kernelsu", "oppo", "oppo", false),
-        DefaultSpec("S25 6.6.127 ZZHL", "kernelsu", "s25-zzhl", "samsung", false),
-        DefaultSpec("S25 6.6.127 ZZI4", "kernelsu", "s25-zzi4", "samsung", true),
+        DefaultSpec(
+            name = "S25 6.6.127 ZZHL", flavor = "kernelsu", dir = "s25-zzhl", deviceType = "samsung", classic = false,
+            koAsset = "profiles/s25-zzi4/kernelsu.ko",
+            ksudAsset = "profiles/s93XX/ksud",
+        ),
+        DefaultSpec(
+            name = "S25 6.6.127 ZZI4", flavor = "kernelsu", dir = "s25-zzi4", deviceType = "samsung", classic = true,
+            ksudAsset = "profiles/s93XX/ksud",
+        ),
         DefaultSpec("S26 Ultra 6.12.69 ZZHK", "kernelsu", "s26u-zzhk", "oppo", false),
-        DefaultSpec("S23 (Samsung)", "kernelsu", "s23", "samsung", false),
-        DefaultSpec("S93XX (Samsung S25) Next", "kernelsu_next", "s93XX-next", "samsung", false),
-        DefaultSpec("S25 6.6.127 ZZHL Next", "kernelsu_next", "s25-zzhl-next", "samsung", false),
-        DefaultSpec("S25 6.6.127 ZZI4 Next", "kernelsu_next", "s25-zzi4-next", "samsung", true),
-        DefaultSpec("S26 Ultra 6.12.69 ZZHK Next", "kernelsu_next", "s26u-zzhk-next", "oppo", false),
-        DefaultSpec("S23 (Samsung) Next", "kernelsu_next", "s23-next", "samsung", false),
-        DefaultSpec("F976X 6.12.58", "kernelsu", "zfold8", "samsung", false),
-        DefaultSpec("F976X 6.12.58 Next", "kernelsu_next", "zfold8-next", "samsung", false),
+        DefaultSpec(
+            name = "S93XX (Samsung S25) Next", flavor = "kernelsu_next", dir = "s93XX-next", deviceType = "samsung", classic = false,
+            soAsset = "profiles/s93XX/cve.so",
+            koAsset = "df/ksud-next/3.3.0-s938x-proven",
+            ksudAsset = "df/ksud-next/3.3.0-s938x-proven",
+        ),
+        DefaultSpec(
+            name = "S25 6.6.127 ZZHL Next", flavor = "kernelsu_next", dir = "s25-zzhl-next", deviceType = "samsung", classic = false,
+            soAsset = "profiles/s25-zzhl/cve.so",
+            koAsset = "df/ksud-next/3.3.0-s938x-proven",
+            ksudAsset = "df/ksud-next/3.3.0-s938x-proven",
+        ),
+        DefaultSpec(
+            name = "S25 6.6.127 ZZI4 Next", flavor = "kernelsu_next", dir = "s25-zzi4-next", deviceType = "samsung", classic = true,
+            soAsset = "profiles/s25-zzi4/cve.so",
+            koAsset = "df/ksud-next/3.3.0-s938x-proven",
+            ksudAsset = "df/ksud-next/3.3.0-s938x-proven",
+        ),
+        DefaultSpec(
+            name = "S26 Ultra 6.12.69 ZZHK Next", flavor = "kernelsu_next", dir = "s26u-zzhk-next", deviceType = "oppo", classic = false,
+            soAsset = "profiles/s26u-zzhk/cve.so",
+            koAsset = "df/samsung-ko/android16-6.12_kernelsu.ko",
+        ),
+        DefaultSpec(
+            name = "F976X 6.12.58", flavor = "kernelsu", dir = "zfold8", deviceType = "samsung", classic = false,
+            koAsset = "profiles/zfold8/ksud",
+        ),
+        DefaultSpec(
+            name = "F976X 6.12.58 Next", flavor = "kernelsu_next", dir = "zfold8-next", deviceType = "samsung", classic = false,
+            soAsset = "profiles/zfold8/cve.so",
+            koAsset = "df/samsung-ko/android16-6.12_kernelsu.ko",
+        ),
     )
 
     private fun ensureDefaultProfiles() {
@@ -276,9 +304,9 @@ class RootEngine(private val context: Context) {
         for (spec in defaultSpecs()) {
             if (profiles.any { it.name == spec.name }) continue
             val dir = File(extDir, spec.dir).apply { mkdirs() }
-            val so = copyAssetToFile("profiles/${spec.dir}/cve.so", File(dir, "cve.so")) ?: continue
-            val ko = copyAssetFromFile("profiles/${spec.dir}/kernelsu.ko", File(dir, "kernelsu.ko")) ?: continue
-            val ksud = copyAssetFromFile("profiles/${spec.dir}/ksud", File(dir, "ksud")) ?: continue
+            val so = copyAssetToFile(spec.soAsset, File(dir, "cve.so")) ?: continue
+            val ko = copyAssetFromFile(spec.koAsset, File(dir, "kernelsu.ko")) ?: continue
+            val ksud = copyAssetFromFile(spec.ksudAsset, File(dir, "ksud")) ?: continue
             var cn: File? = null
             var cr: File? = null
             if (spec.classic) {
@@ -424,13 +452,16 @@ class RootEngine(private val context: Context) {
     }
 
     fun endRunLog(status: String, profileName: String, durationMs: Long) {
-        val stamp = activeRunStamp
+        val stamp = activeRunStamp ?: return  // already finalized (ksud soft-reboot killed us)
         activeRunStamp = null
+        writeRunLog(stamp, status, profileName, durationMs)
+    }
+
+    private fun writeRunLog(stamp: String, status: String, profileName: String, durationMs: Long) {
         runCatching {
-            stamp?.let { runLogFile(it, "Running").delete() }
-            val finalStamp = stamp ?: stampNow()
-            runLogFile(finalStamp, status).writeText(
-                runLogHeader(finalStamp, status, profileName, durationMs) + _logLines.value.joinToString("\n") + "\n")
+            runLogFile(stamp, "Running").delete()
+            runLogFile(stamp, status).writeText(
+                runLogHeader(stamp, status, profileName, durationMs) + _logLines.value.joinToString("\n") + "\n")
             // keep the 30 most recent boxes only
             runLogsDir.listFiles { f -> f.extension == "txt" }?.sortedByDescending { it.name }?.drop(30)?.forEach { it.delete() }
         }
@@ -440,8 +471,7 @@ class RootEngine(private val context: Context) {
     fun abandonActiveRunLog() {
         val stamp = activeRunStamp ?: return
         activeRunStamp = null
-        endRunLog("Failed", activeRunProfile, 0)
-        runCatching { runLogFile(stamp, "Running").delete() }
+        writeRunLog(stamp, "Failed", activeRunProfile, 0)
     }
 
     /** Root My Galaxy closeInterruptedRuns: a box left "Running" means a crash/reboot. */

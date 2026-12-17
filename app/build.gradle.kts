@@ -6,7 +6,7 @@ plugins {
 }
 
 val appName = "UniRoot Next"
-val appVersionName = "5.4.2"
+val appVersionName = "5.4.3"
 
 android {
     namespace = "com.uniroot.app"
@@ -19,8 +19,11 @@ android {
         applicationId = "com.example.universalsystemporter"
         minSdk = 31
         targetSdk = 37
-        versionCode = 307
+        versionCode = 308
         versionName = appVersionName
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
     signingConfigs {
         create("release") {
@@ -33,6 +36,12 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
         debug {
             signingConfig = signingConfigs.getByName("debug")

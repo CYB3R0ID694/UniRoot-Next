@@ -154,7 +154,6 @@ public final class DFBridge {
             byte[] hmacKey = new byte[32]; rng.nextBytes(hmacKey);
 
             IpSecAlgorithm enc = new IpSecAlgorithm(IpSecAlgorithm.CRYPT_AES_CBC, aesKey);
-            IpSecAlgorithm auth = new IpSecAlgorithm(IpSecAlgorithm.AUTH_HMAC_SHA256, hmacKey, 128);
 
             DatagramSocket senderSock = new DatagramSocket();
             int senderPort = senderSock.getLocalPort();
@@ -162,7 +161,6 @@ public final class DFBridge {
 
             IpSecTransform transform = new IpSecTransform.Builder(context)
                     .setEncryption(enc)
-                    .setAuthentication(auth)
                     .setIpv4Encapsulation(encapSock, senderPort)
                     .buildTransportModeTransform(loopback, spiObj);
 
@@ -209,6 +207,19 @@ public final class DFBridge {
 
     public static void stageKsud(Context context, boolean next, boolean softReboot,
                                  IReporter reporter, String ksudNextAsset) throws IOException {
+        // S23 silent auto-detect: the DirtyFrag module embedded in libexp is built
+        // for vermagic 5.15.202-android13-5.15.202_r00; the S23 (dm1q) runs
+        // 5.15.197-android13-8-...AGZIF, so the module never loads there and the
+        // run dies with "libc++: mutex acquired, forking" then rc=2. On exactly
+        // that kernel the proven S23 path (3.3.0-s938x-proven ksud + wrapper) is
+        // staged instead — silently, no user action needed.
+        if (next && isS23Kernel()) {
+            stageAsset(context, "df/ksud-next/3.3.0-s938x-proven",
+                    new File(context.getFilesDir().getParentFile(), "ksud-next-real"), reporter);
+            stageAsset(context, "df/ksud-wrapper-next.sh",
+                    new File(context.getFilesDir().getParentFile(), "ksud"), reporter);
+            return;
+        }
         File root = context.getFilesDir().getParentFile();
         File ksudDest = new File(root, "ksud");
         File ksudNextReal = new File(root, "ksud-next-real");
@@ -264,6 +275,22 @@ public final class DFBridge {
         }
         stageAsset(context, asset, ksudDest, reporter);
         applyNextSoftRebootMode(ksudDest, softReboot);
+    }
+
+    /**
+     * True on the Galaxy S23 family (dm1q/dm3q/dm7q — SM-S91x/B-N/E): kernel
+     * 5.15.197-android13-8-*, which the libexp DirtyFrag module (built for
+     * 5.15.202-android13-5.15.202_r00) cannot load on.
+     */
+    public static boolean isS23Kernel() {
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/version"));
+            String line = r.readLine();
+            r.close();
+            return line != null && line.contains("5.15.197-android13");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**

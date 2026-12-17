@@ -471,6 +471,14 @@ object DeviceInfoPanel {
                     reason = "Bundled $kmi Samsung KDP/DEFEX module ready, but many kernel 6.1 builds are patched or mitigated against CVE-2026-43284.",
                 )
             }
+            if (telemetry.modelCode.startsWith("SM-S911", ignoreCase = true) && kmi == "android13-5.15") {
+                return CompatibilityVerdict(
+                    level = CompatibilityLevel.CAUTION,
+                    badge = "S23 Experimental",
+                    headline = "Galaxy S23 — Experimental 5.15.197 Support",
+                    reason = "Experimental: the S23 kernel (5.15.197-android13) is auto-detected and routed to the proven S23 ksud path. Save the run log after testing.",
+                )
+            }
             return CompatibilityVerdict(
                 level = CompatibilityLevel.COMPATIBLE,
                 badge = "Compatible · $kmi",

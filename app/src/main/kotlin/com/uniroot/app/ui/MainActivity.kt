@@ -897,6 +897,7 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
         val flavorLabel = if (ksuNextMode) "KernelSU Next" else "KernelSU"
         val profileLabel = "DirtyFrag ($flavorLabel)"
         engine.beginRunLog(profileLabel)
+        val t0 = android.os.SystemClock.elapsedRealtime()
         sheetVisible = true
         sheetDismissible = false
         newMethodProgress = 5
@@ -904,16 +905,28 @@ class MainActivity : ComponentActivity(), Shizuku.OnRequestPermissionResultListe
         engine.appendLog("[NewMethod] DirtyFrag engine (CVE-2026-43284) — $flavorLabel")
         lifecycleScope.launch {
             engine.setRunning(true)
-            val t0 = android.os.SystemClock.elapsedRealtime()
             var rc = -1
             var active = true
+            var engineSuccess = false
             try {
                 rc = withContext(Dispatchers.IO) {
                     DfEngine.run(
                         this@MainActivity,
                         ksuNextMode,
-                        newMethodSoftReboot,
-                        { line -> engine.appendLog(line.trimEnd()) },
+                        if (ksuNextMode) false else newMethodSoftReboot,
+                        { line ->
+                            engine.appendLog(line.trimEnd())
+                            if (line.contains("***SUCCESS***")) engineSuccess = true
+                            // ksud's emulated soft-reboot can kill the app before the
+                            // coroutine's finally block runs. Finalize at the engine's
+                            // last line so a successful root never ends up as "interrupted".
+                            if (engineSuccess && line.contains("* cache dropped")) {
+                                runCatching {
+                                    engine.endRunLog("Success", profileLabel,
+                                        android.os.SystemClock.elapsedRealtime() - t0)
+                                }
+                            }
+                        },
                         { pct, stage ->
                             runOnUiThread {
                                 if (active) {

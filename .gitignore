@@ -17,7 +17,6 @@ out/
 .cxx/
 .externalNativeBuild/
 !app/src/main/jniLibs/**
-
 # Keystores (preserve tracked CI release keystore)
 *.jks
 *.keystore
@@ -29,3 +28,4 @@ out/
 .DS_Store
 Thumbs.db
 captures/
+AGENTS.md
